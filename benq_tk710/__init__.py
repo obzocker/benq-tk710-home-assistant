@@ -4,6 +4,8 @@ Home Assistant updates remove files from the benqprojector package, so the
 profile is copied back on every start if it is missing or outdated.
 """
 
+import asyncio
+import contextlib
 import importlib.util
 import json
 import logging
@@ -20,12 +22,17 @@ DOMAIN = "benq_tk710"
 CONFIG_SCHEMA = cv.empty_config_schema(DOMAIN)
 _LOGGER = logging.getLogger(__name__)
 
-# Ranges measured on the TK710 where the integration assumes others
-RANGES = {"sharp": (0, 15), "hkeystone": (-30, 30), "vkeystone": (-30, 30)}
+# TK710 ranges where the integration's sliders use others
+RANGES = {
+    "sharp": (0, 15),
+    "hkeystone": (-30, 30),
+    "vkeystone": (-30, 30),
+    "hdrbri": (-2, 2),
+}
+SLIDER_LOCK = asyncio.Lock()
 
 
 def _install_profile() -> bool:
-    """Copy the profile into the benqprojector package. True if it changed."""
     spec = importlib.util.find_spec("benqprojector")
     if spec is None:
         _LOGGER.error("The BenQ Projector integration is not installed")
@@ -42,24 +49,30 @@ def _install_profile() -> bool:
 
 
 async def _async_set_value(self, value: float) -> None:
-    """Send the slider value directly instead of many single steps."""
     key = self.entity_description.key
     wanted = str(int(value))
-    current = await self.coordinator.async_send_command(key, wanted)
-    if current != wanted:
-        # Keystone is applied without a confirmation, so read it back
-        current = await self.coordinator.async_send_command(key)
+    current = None
+    async with SLIDER_LOCK:
+        # A busy connection can use up the timeout before the value is sent
+        for _attempt in range(2):
+            # Keystone is applied without a confirmation; waiting longer blocks other commands
+            with contextlib.suppress(TimeoutError):
+                async with asyncio.timeout(1 if "keystone" in key else None):
+                    current = await self.coordinator.async_send_command(key, wanted)
+            if current != wanted:
+                current = await self.coordinator.async_send_command(key)
+            if current == wanted:
+                break
     if current is not None:
         self._attr_native_value = float(current)
         self.async_write_ha_state()
     if current != wanted:
         raise HomeAssistantError(
-            f"The projector did not accept {key} {wanted}. Is there an HDMI signal?"
+            f"The projector did not confirm {key} {wanted}. Is there an HDMI signal?"
         )
 
 
 async def _async_patch_sliders(hass: HomeAssistant) -> None:
-    """Make the integration's sliders use direct values and the TK710 ranges."""
     try:
         integration = await async_get_integration(hass, "benqprojector")
         number = (await integration.async_get_platform("number")).BenQProjectorNumber
@@ -81,7 +94,6 @@ async def _async_patch_sliders(hass: HomeAssistant) -> None:
 
 
 def _remove_unsupported(hass: HomeAssistant, entry_id: str, commands: list[str]) -> None:
-    """Remove controls left over from the generic profile."""
     registry = er.async_get(hass)
     for entity in er.async_entries_for_config_entry(registry, entry_id):
         key = entity.unique_id.removeprefix(f"{entry_id}-")
@@ -90,7 +102,6 @@ def _remove_unsupported(hass: HomeAssistant, entry_id: str, commands: list[str])
 
 
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
-    """Install the profile, then reload the projector if it was already running."""
     await _async_patch_sliders(hass)
     if await hass.async_add_executor_job(_install_profile):
         _LOGGER.info("TK710 profile installed")
