@@ -4,7 +4,7 @@
 |---|---|
 | Repository | [rrooggiieerr/homeassistant-benqprojector](https://github.com/rrooggiieerr/homeassistant-benqprojector) |
 | Type | Issue |
-| Title | Zero polling interval, connection left open after a failed setup, services reaching the wrong projector, number values set from an unknown value |
+| Title | Setup, service and number bugs |
 | When | After the overhaul has landed, or when asked. Rebase the branch onto it first, recheck each bug, and update the commit links |
 | Fixes | [`bug-fixes`](https://github.com/rrooggiieerr/homeassistant-benqprojector/compare/main...obzocker:homeassistant-benqprojector:bug-fixes) on the fork, four commits on `main` |
 
@@ -47,4 +47,4 @@ Fix in [0dd2edd](https://github.com/obzocker/homeassistant-benqprojector/commit/
 While that value is unknown, for example HDR brightness without an HDR picture, it compares `None` with a number and raises `TypeError`.
 When the projector refuses a step, it stops and reports success, and the entity shows the value it counted instead of the projector's.
 
-Fix in [77111c1](https://github.com/obzocker/homeassistant-benqprojector/commit/77111c169a93f870d96058cb95418f8514c6ee07): read the value from the projector before and after stepping, and raise `HomeAssistantError` when it can't be read or doesn't end on the requested value.
+Fix in [68a5077](https://github.com/obzocker/homeassistant-benqprojector/commit/68a5077e6082fc423624896f91c2c0fcfb31d364): read the value from the projector before stepping, send the whole number of steps to the requested value, and read it back. A value that isn't a whole number of steps away raises `ServiceValidationError`, and one that can't be read or isn't reached raises `HomeAssistantError`. Two settings of the same number run one after the other.
