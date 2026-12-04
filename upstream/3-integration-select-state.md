@@ -13,7 +13,6 @@ Copy everything below the line as the description.
 
 Select options are slugs such as `4_3`, but `current_option` returned the raw value `4:3`.
 Home Assistant shows a current option that isn't in `options` as unknown, so selects with values such as `4:3`, `16:9`, `2.35` or `dci-p3` never showed their state.
-This replaces #69.
 
 `current_option` now returns the slug, like `options`.
 The value sent to the projector is unchanged.

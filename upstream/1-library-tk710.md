@@ -12,7 +12,7 @@ Copy everything below the line as the description.
 ---
 
 Adds the BenQ TK710. No library code changes.
-I run it in Home Assistant from my fork. This replaces #68.
+I run it in Home Assistant from my fork.
 
 ## Changes
 

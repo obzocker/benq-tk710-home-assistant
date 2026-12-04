@@ -13,7 +13,6 @@ Copy everything below the line as the description.
 ---
 
 Five problems on `dev`, seen with a TK710 behind a serial-to-network bridge that accepts a single client (ESPHome `uart_tcp`).
-This replaces #67.
 Fixes are on the [`bridge-fixes`](https://github.com/rrooggiieerr/benqprojector.py/compare/dev...obzocker:benqprojector.py:bridge-fixes) branch of my fork, one commit per problem, each with a simulator test that fails without it.
 `pytest -o addopts=` gives 187 passed and 4 xfailed; the option is needed because `dev` doesn't register the `simulated_projector` marker yet.
 I run them in Home Assistant with the TK710.

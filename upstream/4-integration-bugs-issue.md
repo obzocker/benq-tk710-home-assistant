@@ -13,7 +13,6 @@ Copy everything below the line as the description.
 ---
 
 Four bugs on `main`.
-This replaces #77.
 Fixes are on the [`bug-fixes`](https://github.com/rrooggiieerr/homeassistant-benqprojector/compare/main...obzocker:homeassistant-benqprojector:bug-fixes) branch of my fork, one commit per bug.
 I tested them with a TK710 in Home Assistant, with `benqprojector==0.1.9` from PyPI and with the library's `dev` branch plus my fixes for it.
 
