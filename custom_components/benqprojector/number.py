@@ -255,12 +255,12 @@ class BenQProjectorNumber(CoordinatorEntity, NumberEntity):
                     break
 
             current = await self._async_read_value()
+            self._attr_native_value = current
+            self.async_write_ha_state()
             if current is None:
                 raise HomeAssistantError(
                     f"Unable to read {key} back from the projector"
                 )
-            self._attr_native_value = current
-            self.async_write_ha_state()
             if current != value:
                 raise HomeAssistantError(
                     f"The projector set {key} to {current:g} instead of {value:g}"
