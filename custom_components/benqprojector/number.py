@@ -251,6 +251,10 @@ class BenQProjectorNumber(CoordinatorEntity, NumberEntity):
                 raise ServiceValidationError(
                     f"{value:g} isn't a whole number of steps away from {current:g}"
                 )
+            if steps == 0:
+                self._attr_native_value = current
+                self.async_write_ha_state()
+                return
             action = "+" if steps > 0 else "-"
             for _ in range(abs(int(steps))):
                 if await self.coordinator.async_send_command(key, action) != action:
