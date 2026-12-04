@@ -4,6 +4,7 @@
 import asyncio
 import dataclasses
 import logging
+import math
 
 from .benqprojector import BenQProjector
 from homeassistant.components.number import NumberEntity, NumberEntityDescription
@@ -223,17 +224,20 @@ class BenQProjectorNumber(CoordinatorEntity, NumberEntity):
             self.entity_description.key
         )
         try:
-            return float(response)
+            value = float(response)
         except (TypeError, ValueError):
             return None
+        return value if math.isfinite(value) else None
 
     async def async_set_native_value(self, value: float) -> None:
+        key = self.entity_description.key
+        if not math.isfinite(value):
+            raise ServiceValidationError(f"{value} isn't a value for {key}")
         if self.coordinator.power_status != BenQProjector.POWERSTATUS_ON:
             self._attr_available = False
             self.async_write_ha_state()
-            return
+            raise HomeAssistantError(f"The projector isn't on to set {key}")
 
-        key = self.entity_description.key
         async with self._set_lock:
             # The value Home Assistant shows can be unknown or out of date
             current = await self._async_read_value()
@@ -243,7 +247,7 @@ class BenQProjectorNumber(CoordinatorEntity, NumberEntity):
             steps = (value - current) / self._attr_native_step
             if steps != int(steps):
                 raise ServiceValidationError(
-                    f"{value} isn't a whole number of steps away from {current}"
+                    f"{value:g} isn't a whole number of steps away from {current:g}"
                 )
             action = "+" if steps > 0 else "-"
             for _ in range(abs(int(steps))):
@@ -259,5 +263,5 @@ class BenQProjectorNumber(CoordinatorEntity, NumberEntity):
             self.async_write_ha_state()
             if current != value:
                 raise HomeAssistantError(
-                    f"The projector set {key} to {current} instead of {value}"
+                    f"The projector set {key} to {current:g} instead of {value:g}"
                 )

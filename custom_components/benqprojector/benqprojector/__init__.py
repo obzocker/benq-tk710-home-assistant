@@ -614,8 +614,11 @@ class BenQProjector(ABC):
         logger.warning("Prompt not detected")
         return False
 
-    async def _read_line(self) -> str:
-        """Read one line, up to END_OF_LINE, without whitespace around it."""
+    async def _read_line(self, deadline: float | None = None) -> str:
+        """Read one line, up to END_OF_LINE, without whitespace around it.
+
+        Times out when no data arrives for the response timeout, or after the deadline.
+        """
         response = b""
         last_response = time.monotonic()
         while True:
@@ -630,7 +633,10 @@ class BenQProjector(ABC):
                     return text
                 last_response = time.monotonic()
 
-            if time.monotonic() - last_response > _RESPONSE_TIMEOUT:
+            now = time.monotonic()
+            if now - last_response > _RESPONSE_TIMEOUT or (
+                deadline is not None and now > deadline
+            ):
                 logger.warning("Timeout while waiting for response")
                 self._has_to_wait_for_prompt = True
                 raise BenQResponseTimeoutError
@@ -639,8 +645,9 @@ class BenQProjector(ABC):
             await asyncio.sleep(0.05)
 
     async def _read_raw_response(self, command: BenQRawCommand) -> str:
-        # Each line has its own timeout, skipping lines of other commands doesn't extend it
+        # Lines of other commands are skipped only until this deadline
         deadline = time.monotonic() + _RESPONSE_TIMEOUT
+        skipped = False
         response = None
         empty_line_count = 0
         echo_received = None
@@ -658,7 +665,9 @@ class BenQProjector(ABC):
                     response = previous_response
                 else:
                     raise BenQEmptyResponseError(command)
-            elif (response := await self._read_line()) == "":
+            elif (
+                response := await self._read_line(deadline if skipped else None)
+            ) == "":
                 logger.debug("Empty line")
                 # Empty line
                 empty_line_count += 1
@@ -687,7 +696,9 @@ class BenQProjector(ABC):
                 # The response or echo of another command, sent after that command was
                 # cut off
                 logger.debug("Response of another command: %s", response)
+                skipped = True
                 if time.monotonic() > deadline:
+                    self._has_to_wait_for_prompt = True
                     raise BenQResponseTimeoutError
                 continue
 
