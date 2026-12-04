@@ -12,18 +12,20 @@ Copy everything below the line as the description.
 ---
 
 Adds the BenQ TK710. No library code changes.
+I run it in Home Assistant from my fork. This replaces #68.
 
 ## Changes
 
 - `benqprojector/configs/tk710.json`: model file for the TK710, with a new `value_ranges` key: `sharp` 0 to 15, `hkeystone` and `vkeystone` -30 to 30.
 - `tests/test_tk710.py`: tests built from bytes captured on a TK710, listed in the module docstring.
-- `quirks.md`: the TK710 echoes commands only in standby, and answers an absolute keystone value with an empty line only.
+- `quirks.md`: the TK710 echoes commands in standby and only some of them with the lamp on, and answers an absolute keystone value with an empty line only.
 - `README.md`: TK710 added to the known projectors.
 - Test setup:
   - `pyproject.toml` registers the `simulated_projector` marker, which existing tests already use. Without it, `--strict-markers` stops collection on `dev`.
   - The simulator treats `hkeystone` as a number, like `vkeystone`.
 
 The library doesn't read `value_ranges`. The integration can use it for the slider ranges with `get_config("value_ranges")`, which 0.1.9 already has.
+If you'd rather not add a new key, I'll drop it.
 
 ## Testing
 

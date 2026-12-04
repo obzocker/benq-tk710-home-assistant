@@ -1,15 +1,16 @@
 # Upstream drafts
 
-Drafts for rrooggiieerr's [library](https://github.com/rrooggiieerr/benqprojector.py) and [integration](https://github.com/rrooggiieerr/homeassistant-benqprojector), to be opened by hand.
+Drafts for rrooggiieerr's [library](https://github.com/rrooggiieerr/benqprojector.py) and [integration](https://github.com/rrooggiieerr/homeassistant-benqprojector), opened by hand one at a time.
 Each file names the repository, the branch and when to open it; everything below its line is the description.
 
 | Draft | Repository | Fork branch | When |
 |---|---|---|---|
 | [Add BenQ TK710](1-library-tk710.md) | library, pull request into `dev` | [`tk710`](https://github.com/obzocker/benqprojector.py/tree/tk710) | First, on its own |
-| [Serial-to-network bridges](2-library-bridge-issue.md) | library, issue | [`bridge-fixes`](https://github.com/obzocker/benqprojector.py/tree/bridge-fixes) | After the overhaul, or when asked |
+| [Connection and polling](2-library-bridge-issue.md) | library, issue | [`bridge-fixes`](https://github.com/obzocker/benqprojector.py/tree/bridge-fixes) | After the overhaul, or when asked |
 | [Select state](3-integration-select-state.md) | integration, pull request into `main` | [`fix-select-state`](https://github.com/obzocker/homeassistant-benqprojector/tree/fix-select-state) | After the overhaul, or when asked |
-| [Setup and service bugs](4-integration-bugs-issue.md) | integration, issue | [`setup-and-service-fixes`](https://github.com/obzocker/homeassistant-benqprojector/tree/setup-and-service-fixes) | After the overhaul, or when asked |
+| [Setup, service and number bugs](4-integration-bugs-issue.md) | integration, issue | [`bug-fixes`](https://github.com/obzocker/homeassistant-benqprojector/tree/bug-fixes) | After the overhaul, or when asked |
 
-Every opened item, comment, push and close sends the maintainer a mail, so open one at a time and change a branch only when asked.
+Two integration branches have no draft:
 
-The [`tk710`](https://github.com/obzocker/homeassistant-benqprojector/tree/tk710) branch of the integration, which takes the slider ranges from the model file, has no draft: it only has an effect once a library release contains the TK710 model file.
+- [`tk710`](https://github.com/obzocker/homeassistant-benqprojector/tree/tk710) takes the slider ranges from the model file, which needs a library release with the TK710 model file, lets minimums below zero such as HDR brightness's -2 apply, and adds the TK710 picture-mode labels.
+- [`keep-network-device`](https://github.com/obzocker/homeassistant-benqprojector/tree/keep-network-device) opens network projectors with `BenQProjectorTelnet` again, so a device from release 0.1.4 keeps its identifier. Integration #66 solves this upstream by identifying the device by its config entry.
