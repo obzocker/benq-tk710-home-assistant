@@ -44,9 +44,9 @@ The bridge passes that answer on to the next connection, about 40 ms after it op
 From then on each command reads the reply to the one before it.
 On a TK710, after a command was cut off 5 ms after it was sent, three of the next four queries returned `None`.
 
-Fix in [c0c22ef](https://github.com/obzocker/benqprojector.py/commit/c0c22efcbca4df4b79f9c8abf2aaf340d9578c42):
+Fix in [b1d1afc](https://github.com/obzocker/benqprojector.py/commit/b1d1afcb49ee83e1ca55412622b913c9cd7ca61a):
 
-- `connect()` discards input after opening the connection, and so does the first command after a reconnect, with the connection lock, until nothing arrives for the read timeout, for about a second at most. That takes one read timeout longer: 0.2 s on a network connection, 0.05 s on a serial port.
+- `connect()` discards input after opening the connection, and so does the first command after a reconnect, with the connection lock, until nothing arrives for the read timeout, for about a second at most. That takes at least one read timeout longer, 0.2 s on a network connection and 0.05 s on a serial port, plus the time left-over input takes to arrive.
 - While reading the answer to a command, skip a line in the `*key=value#` form whose key is another command's, within the response timeout. Raw commands aren't checked. A command that only gets such lines now fails after the response timeout instead of at once, and holds the connection lock until then, so other commands give up waiting for it after a second.
 
 ### 4. Prompt detection reads only part of the answer
@@ -55,7 +55,7 @@ Fix in [c0c22ef](https://github.com/obzocker/benqprojector.py/commit/c0c22efcbca
 A TK710 that already gave its prompt answers the empty line with `\r\n*Illegal format#\r\n`, and through the bridge the second line comes about 10 ms later.
 That line is then read as the answer to the power query, so `connect()` fails every time the projector was at its prompt.
 
-Fix in [8b16e89](https://github.com/obzocker/benqprojector.py/commit/8b16e8985bb042f15e76f37d7be684a31f887a78): read the answer until nothing more arrives, for about a second and 100 bytes at most.
+Fix in [957b928](https://github.com/obzocker/benqprojector.py/commit/957b928e19af9b22804ffd336da6b16a5b8c6d24): read the answer until nothing more arrives, for about a second and 100 bytes at most.
 Prompt detection takes one read timeout longer, and `has_prompt` stays `False` when the projector was at its prompt, as before.
 
 ### 5. A running command opens the connection again after `disconnect()`
@@ -63,7 +63,7 @@ Prompt detection takes one read timeout longer, and `has_prompt` stays `False` w
 `disconnect()` stops the poll and closes the connection, but a command that is opening the connection at that moment opens it again, and it stays open.
 On a single-client bridge, that keeps the next connection out, for example after Home Assistant reloads the integration.
 
-Fix in [2aa3e20](https://github.com/obzocker/benqprojector.py/commit/2aa3e205c18cca74b7f4c48bb24e6395d48fecbb): `disconnect()` waits for a command that is opening or using the connection, and commands don't open it again until `connect()` is called.
+Fix in [b95cc9c](https://github.com/obzocker/benqprojector.py/commit/b95cc9cdad91207edd60ed3b2baeccd9b844609e): `disconnect()` waits for a command that is opening or using the connection, and commands don't open it again until `connect()` is called.
 Commands and raw commands after `disconnect()` now return `None` instead of reconnecting.
 A command that waited for the connection lock while the connection was lost also returns `None`, where it raised an `AssertionError` before.
 
