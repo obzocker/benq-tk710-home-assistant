@@ -16,6 +16,8 @@ from .benqprojector import (
     BenQProjectorSerial,
     BenQProjectorTelnet,
 )
+from .benqprojector.benqclasses import BenQProjectorError
+from .benqprojector.benqconnection import BenQConnectionError
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, OptionsFlow
 from homeassistant.const import CONF_HOST, CONF_PORT, CONF_TYPE, UnitOfTime
 from homeassistant.core import callback
@@ -228,20 +230,26 @@ class BenQProjectorConfigFlow(ConfigFlow, domain=DOMAIN):
         if errors.get(CONF_HOST) is None:
             # Test if we can connect to the device.
             projector = BenQProjectorTelnet(host, port)
-            if not await projector.connect():
+            try:
+                if not await projector.connect():
+                    errors["base"] = "cannot_connect"
+                else:
+                    _LOGGER.info("Device on %s:%s available", host, port)
+
+                    # Get model from the device
+                    model = projector.model
+
+                    if (
+                        model is None
+                        and projector.power_status != projector.POWERSTATUS_ON
+                    ):
+                        errors["base"] = "cannot_detect_model_when_off"
+
+                    unique_id = projector.unique_id
+            except (BenQProjectorError, BenQConnectionError):
                 errors["base"] = "cannot_connect"
-            else:
-                _LOGGER.info("Device on %s:%s available", host, port)
-
-                # Get model from the device
-                model = projector.model
-
-                if model is None and projector.power_status != projector.POWERSTATUS_ON:
-                    errors["base"] = "cannot_detect_model_when_off"
-
-                unique_id = projector.unique_id
-
-            await projector.disconnect()
+            finally:
+                await projector.disconnect()
 
         await self.async_set_unique_id(unique_id)
         self._abort_if_unique_id_configured()
@@ -296,11 +304,13 @@ class BenQProjectorOptionsFlowHandler(OptionsFlow):
             )
         else:
             options = self.config_entry.options
+            interval = options.get(CONF_INTERVAL) or CONF_DEFAULT_INTERVAL
             data_schema = self.add_suggested_values_to_schema(
                 self._OPTIONS_SCHEMA,
                 {
                     **options,
-                    CONF_INTERVAL: options.get(CONF_INTERVAL) or CONF_DEFAULT_INTERVAL,
+                    # Earlier versions accepted values the form's minimum now rejects
+                    CONF_INTERVAL: interval if interval >= 1 else CONF_DEFAULT_INTERVAL,
                 },
             )
 

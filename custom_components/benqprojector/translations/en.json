@@ -341,6 +341,9 @@
 		}
 	},
 	"exceptions": {
+		"device_not_loaded": {
+			"message": "The projector isn't loaded. Check that its integration is set up and running."
+		},
 		"value_unknown": {
 			"message": "The current value of {command} isn't known yet. Try again after the next update."
 		},

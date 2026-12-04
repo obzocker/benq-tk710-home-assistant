@@ -308,6 +308,9 @@
 		}
 	},
 	"exceptions": {
+		"device_not_loaded": {
+			"message": "Le projecteur n'est pas chargé. Vérifiez que son intégration est configurée et active."
+		},
 		"value_unknown": {
 			"message": "La valeur actuelle de {command} n'est pas encore connue. Réessayez après la prochaine mise à jour."
 		},

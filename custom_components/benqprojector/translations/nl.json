@@ -294,6 +294,9 @@
 		}
 	},
 	"exceptions": {
+		"device_not_loaded": {
+			"message": "De projector is niet geladen. Controleer of de integratie is ingesteld en actief is."
+		},
 		"value_unknown": {
 			"message": "De huidige waarde van {command} is nog niet bekend. Probeer het opnieuw na de volgende update."
 		},

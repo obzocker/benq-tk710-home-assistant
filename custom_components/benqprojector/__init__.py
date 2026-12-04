@@ -11,6 +11,8 @@ import homeassistant.helpers.config_validation as cv
 import serial
 import voluptuous as vol
 from .benqprojector import BenQProjector, BenQProjectorSerial, BenQProjectorTelnet
+from .benqprojector.benqclasses import BenQProjectorError
+from .benqprojector.benqconnection import BenQConnectionError
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
     CONF_DEVICE_ID,
@@ -26,8 +28,8 @@ from homeassistant.core import (
     SupportsResponse,
     callback,
 )
-from homeassistant.exceptions import ConfigEntryNotReady
-from homeassistant.helpers import entity_registry
+from homeassistant.exceptions import ConfigEntryNotReady, ServiceValidationError
+from homeassistant.helpers import device_registry, entity_registry
 from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
@@ -248,9 +250,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass, entry.entry_id, _async_migrate_entity_entry
     )
 
-    # Open the connection.
-    if not await projector.connect(interval=interval):
-        # The bridge takes one client, so free it for the retry
+    # Open the connection; the bridge takes one client, so free it whenever setup fails
+    try:
+        connected = await projector.connect(interval=interval)
+    except (BenQProjectorError, BenQConnectionError) as ex:
+        await projector.disconnect()
+        raise ConfigEntryNotReady(
+            f"Unable to connect to device {projector.unique_id}"
+        ) from ex
+    except Exception:
+        await projector.disconnect()
+        raise
+    if not connected:
         await projector.disconnect()
         raise ConfigEntryNotReady(f"Unable to connect to device {projector.unique_id}")
 
@@ -264,51 +275,59 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     entry.async_on_unload(entry.add_update_listener(update_listener))
 
-    async def async_handle_send(call: ServiceCall):
-        """Handle the send service call."""
-        command: str = call.data.get(CONF_SERVICE_COMMAND)
-        action: str = call.data.get(CONF_SERVICE_ACTION)
-
-        response = await coordinator.projector.send_command(command, action, False)
-
-        return {"response": response}
-
-    async def async_handle_send_raw(call: ServiceCall):
-        """Handle the send_raw service call."""
-        command: str = call.data.get(CONF_SERVICE_COMMAND)
-
-        response = await coordinator.async_send_raw_command(command)
-
-        return {"response": response}
-
-    hass.services.async_register(
-        DOMAIN,
-        "send",
-        async_handle_send,
-        schema=SERVICE_SEND_SCHEMA,
-        supports_response=SupportsResponse.ONLY,
-    )
-
-    hass.services.async_register(
-        DOMAIN,
-        "send_raw",
-        async_handle_send_raw,
-        schema=SERVICE_SEND_RAW_SCHEMA,
-        supports_response=SupportsResponse.ONLY,
-    )
+    if not hass.services.has_service(DOMAIN, "send"):
+        hass.services.async_register(
+            DOMAIN,
+            "send",
+            _async_handle_send,
+            schema=SERVICE_SEND_SCHEMA,
+            supports_response=SupportsResponse.ONLY,
+        )
+        hass.services.async_register(
+            DOMAIN,
+            "send_raw",
+            _async_handle_send_raw,
+            schema=SERVICE_SEND_RAW_SCHEMA,
+            supports_response=SupportsResponse.ONLY,
+        )
 
     return True
 
 
+def _coordinator_for(
+    hass: HomeAssistant, call: ServiceCall
+) -> BenQProjectorCoordinator:
+    device = device_registry.async_get(hass).async_get(call.data[CONF_DEVICE_ID])
+    for entry_id in device.config_entries if device else ():
+        if coordinator := hass.data.get(DOMAIN, {}).get(entry_id):
+            return coordinator
+    raise ServiceValidationError(
+        translation_domain=DOMAIN, translation_key="device_not_loaded"
+    )
+
+
+async def _async_handle_send(call: ServiceCall) -> dict[str, Any]:
+    coordinator = _coordinator_for(call.hass, call)
+    command: str = call.data.get(CONF_SERVICE_COMMAND)
+    action: str = call.data.get(CONF_SERVICE_ACTION)
+    response = await coordinator.projector.send_command(command, action, False)
+    return {"response": response}
+
+
+async def _async_handle_send_raw(call: ServiceCall) -> dict[str, Any]:
+    coordinator = _coordinator_for(call.hass, call)
+    command: str = call.data.get(CONF_SERVICE_COMMAND)
+    response = await coordinator.async_send_raw_command(command)
+    return {"response": response}
+
+
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload a config entry."""
-    coordinator: BenQProjectorCoordinator = hass.data[DOMAIN][entry.entry_id]
+    # Removed first, so that no service call reaches the projector while it disconnects
+    coordinator: BenQProjectorCoordinator = hass.data[DOMAIN].pop(entry.entry_id)
     await coordinator.async_disconnect()
 
-    if unload_ok := await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
-        hass.data[DOMAIN].pop(entry.entry_id)
-
-    return unload_ok
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 
 
 async def update_listener(hass: HomeAssistant, entry: ConfigEntry) -> None:
