@@ -84,6 +84,8 @@ class BenQProjector(ABC):
     _listeners: list[Callable[[str, Any], Any]]
     _listener_commands: list[str]
     _interval: float | None = None
+    # Set by disconnect(), so a running command doesn't open the connection again
+    _closed = False
     # The values of the last poll, to forward only the values that changed
     _polled_values: dict[str, Any]
 
@@ -215,21 +217,31 @@ class BenQProjector(ABC):
         # A serial to network bridge can accept a single client, so a poll and a command
         # that both find the connection closed must not both open it
         async with self._open_lock:
+            if self._closed:
+                return False
             if not self.connected():
                 logger.info("Connecting to %s", self.connection)
                 if await self.connection.open():
                     logger.debug("Connected to %s", self.connection)
-                    # A serial to network bridge passes on to a new connection what the
-                    # projector still sent after the previous connection closed
-                    while await self.connection.read(100):
-                        pass
+                    await self._discard_left_over_input()
 
         return self.connected()
+
+    async def _discard_left_over_input(self) -> None:
+        """Discard what the projector still sent after a previous connection closed.
+
+        A serial to network bridge passes it on to the next connection, a moment after that
+        opened. Reads until nothing arrives for the read timeout, for at most a second.
+        """
+        deadline = time.monotonic() + 1
+        while time.monotonic() < deadline and await self.connection.read(100):
+            pass
 
     async def connect(self, interval: float | None = None) -> bool:
         """Connect to the BenQ projector."""
         assert interval is None or interval > 0
 
+        self._closed = False
         try:
             if not await self._connect():
                 return False
@@ -355,8 +367,11 @@ class BenQProjector(ABC):
         # read coroutine would reconnect after the disconnect was requested.
         await self._cancel_read()
 
-        if self.connected():
-            await self._disconnect()
+        # Wait for a command that is opening or using the connection
+        async with self._open_lock, self._connection_lock:
+            self._closed = True
+            if self.connected():
+                await self._disconnect()
 
         return not self.connected()
 
@@ -515,6 +530,10 @@ class BenQProjector(ABC):
             raise BenQTooBusyError(command) from ex
 
         try:
+            if not self.connected():
+                logger.error("Connection not available")
+                return None
+
             await self._send_raw_command(command.raw_command)
 
             raw_response = await self._read_raw_response(command)
@@ -539,10 +558,15 @@ class BenQProjector(ABC):
         """
         logger.debug("Detecting prompt")
         await self.connection.write(b"\r")
-        # Read the whole answer, or what comes after the first part of it would be taken for
-        # the answer to the next command
+        # Read the whole answer, or what comes after its first part would be taken for the
+        # answer to the next command
         response = b""
-        while data := await self.connection.read(10):
+        deadline = time.monotonic() + 1
+        while (
+            len(response) < 100
+            and time.monotonic() < deadline
+            and (data := await self.connection.read(10))
+        ):
             response += data
         response = response.strip(WHITESPACE.encode())
         if response == b">":
@@ -789,7 +813,7 @@ class BenQProjector(ABC):
 
         if action != "?" and response is not None:
             # The projector may not keep the change, the next poll reports its value
-            self._polled_values.pop(command, None)
+            self._polled_values.pop(command.lower(), None)
 
         return response
 

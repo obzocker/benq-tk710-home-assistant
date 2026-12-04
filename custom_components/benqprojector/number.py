@@ -8,6 +8,7 @@ from .benqprojector import BenQProjector
 from homeassistant.components.number import NumberEntity, NumberEntityDescription
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -214,35 +215,40 @@ class BenQProjectorNumber(CoordinatorEntity, NumberEntity):
 
         self.async_write_ha_state()
 
+    async def _async_read_value(self) -> float | None:
+        response = await self.coordinator.async_send_command(
+            self.entity_description.key
+        )
+        try:
+            return float(response)
+        except (TypeError, ValueError):
+            return None
+
     async def async_set_native_value(self, value: float) -> None:
-        if self.coordinator.power_status == BenQProjector.POWERSTATUS_ON:
-            if self._attr_native_value == value:
-                return
-
-            while self._attr_native_value < value:
-                if (
-                    await self.coordinator.async_send_command(
-                        self.entity_description.key, "+"
-                    )
-                    == "+"
-                ):
-                    self._attr_native_value += self._attr_native_step
-                else:
-                    break
-
-            while self._attr_native_value > value:
-                if (
-                    await self.coordinator.async_send_command(
-                        self.entity_description.key, "-"
-                    )
-                    == "-"
-                ):
-                    self._attr_native_value -= self._attr_native_step
-                else:
-                    break
-
-            self.async_write_ha_state()
-        else:
+        if self.coordinator.power_status != BenQProjector.POWERSTATUS_ON:
             self._attr_available = False
+            self.async_write_ha_state()
+            return
 
+        key = self.entity_description.key
+        # The value Home Assistant shows can be unknown or out of date
+        current = await self._async_read_value()
+        if current is None:
+            raise HomeAssistantError(f"The projector doesn't report its {key}")
+
+        while current != value:
+            action = "+" if current < value else "-"
+            if await self.coordinator.async_send_command(key, action) != action:
+                break
+            current += (
+                self._attr_native_step if action == "+" else -self._attr_native_step
+            )
+
+        current = await self._async_read_value()
+        if current is not None:
+            self._attr_native_value = current
         self.async_write_ha_state()
+        if current != value:
+            raise HomeAssistantError(
+                f"The projector set {key} to {current} instead of {value}"
+            )

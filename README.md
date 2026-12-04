@@ -1,15 +1,15 @@
 # BenQ projectors in Home Assistant
 
 Rogier van Staveren's [BenQ Projector integration](https://github.com/rrooggiieerr/homeassistant-benqprojector) with his [library](https://github.com/rrooggiieerr/benqprojector.py), with support for the BenQ TK710.
-It uses the same domain, so it replaces the original and keeps its projectors and entities.
+It uses the same domain, so it replaces the original and keeps its projectors and entities: those set up with the original's release 0.1.4 or with this repository's earlier releases keep their device too.
 
 ## Where the code comes from
 
 `custom_components/benqprojector` is built by [`scripts/build.sh`](scripts/build.sh) from the `home-assistant` branches of two forks, and [`SOURCES`](custom_components/benqprojector/SOURCES) names their commits:
 
-| Fork | Base | Branches merged into `home-assistant` |
+| Fork | Base | Branches cherry-picked into `home-assistant` |
 |---|---|---|
-| [obzocker/homeassistant-benqprojector](https://github.com/obzocker/homeassistant-benqprojector) | upstream `main` | `setup-and-service-fixes`, `fix-select-state`, `tk710` |
+| [obzocker/homeassistant-benqprojector](https://github.com/obzocker/homeassistant-benqprojector) | upstream `main` | `bug-fixes`, `keep-network-device`, `fix-select-state`, `tk710` |
 | [obzocker/benqprojector.py](https://github.com/obzocker/benqprojector.py) | upstream `dev` | `tk710`, `bridge-fixes` |
 
 The build copies the library into the integration, because the Marketplace installs only that folder.
@@ -45,7 +45,7 @@ Without the Marketplace, copy `custom_components/benqprojector` to `/config/cust
 <!-- ha-marketplace:exclude-end -->
 
 To switch from the original integration, follow the next section instead.
-Otherwise add the BenQ Projector integration and enter `socket://<IP address of the ESP32>:8000` as the serial port. The projector must be on.
+Otherwise add the BenQ Projector integration and enter `socket://<IP address of the ESP32>:8000` as the serial port. The baud rate doesn't matter for a network connection; the ESP32 talks to the projector at the rate in `benq-controller.yaml`. The projector must be on.
 The keystone and HDR brightness sliders are disabled by default; enable them under the projector's entities.
 
 ## Switching from the original integration

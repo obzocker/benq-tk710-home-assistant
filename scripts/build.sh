@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Rebuilds custom_components/benqprojector from the home-assistant branches of the two forks.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -21,6 +20,8 @@ cp LICENSE "$target/LICENSE"
 modified=$(grep -l '^from benqprojector\b' "$target"/*.py)
 sed -i 's/^from benqprojector\b/from .benqprojector/' $modified
 sed -i 's/"benqprojector\.configs"/f"{__package__}.configs"/' "$target/benqprojector/__init__.py"
+grep -q 'f"{__package__}.configs"' "$target/benqprojector/__init__.py" ||
+  { echo "The library no longer reads its model files from benqprojector.configs" >&2; exit 1; }
 for file in $modified "$target/benqprojector/__init__.py"; do
   sed -i '1i # Modified by obzocker from the original by Rogier van Staveren' "$file"
 done
