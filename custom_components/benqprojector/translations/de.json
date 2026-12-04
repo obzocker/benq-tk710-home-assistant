@@ -346,9 +346,6 @@
 		"value_unknown": {
 			"message": "Der aktuelle Wert von {command} ist noch nicht bekannt. Versuche es nach der nächsten Aktualisierung erneut."
 		},
-		"needs_prompt": {
-			"message": "{command} lässt sich nur über eine Verbindung mit Eingabeaufforderung setzen. Lade die Integration neu, um sie erneut zu erkennen."
-		},
 		"projector_not_on": {
 			"message": "Der Projektor ist nicht eingeschaltet."
 		},
