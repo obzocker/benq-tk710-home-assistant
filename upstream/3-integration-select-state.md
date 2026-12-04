@@ -19,5 +19,5 @@ The value sent to the projector is unchanged.
 
 ## Notes
 
-- `dci-p3` and `hdr+` show their slugs, `dci_p3` and `hdr_`, until they have labels. #66 would add the label for `dci_p3`.
+- `dci-p3` and `hdr+` show their slugs, `dci_p3` and `hdr_`, until they have labels.
 - Not changed here: if the remote changes the option back right after it was set in Home Assistant, the state can stay stale until the projector reports another change, because the library only forwards changed poll values.
