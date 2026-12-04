@@ -9,7 +9,7 @@ It has landed once new releases of both come out; then the fork branches need re
 
 | Draft | Repository | Fork branch | When |
 |---|---|---|---|
-| [Add BenQ TK710](1-library-tk710.md) | library, pull request into `dev` | [`tk710`](https://github.com/obzocker/benqprojector.py/tree/tk710) | First, on its own |
+| [Add BenQ TK710](1-library-tk710.md) | library, pull request into `dev` | [`tk710`](https://github.com/obzocker/benqprojector.py/tree/tk710) | Opened as [benqprojector.py#69](https://github.com/rrooggiieerr/benqprojector.py/pull/69) on 2026-12-04 |
 | [Connection and polling](2-library-bridge-issue.md) | library, issue | [`bridge-fixes`](https://github.com/obzocker/benqprojector.py/tree/bridge-fixes) | After the overhaul, or when asked |
 | [Select state](3-integration-select-state.md) | integration, pull request into `main` | [`fix-select-state`](https://github.com/obzocker/homeassistant-benqprojector/tree/fix-select-state) | After the overhaul, or when asked |
 | [Setup, service and number bugs](4-integration-bugs-issue.md) | integration, issue | [`bug-fixes`](https://github.com/obzocker/homeassistant-benqprojector/tree/bug-fixes) | After the overhaul, or when asked |
