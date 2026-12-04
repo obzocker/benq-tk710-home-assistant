@@ -54,8 +54,8 @@ END_OF_RESPONSE = b"#\n\r\x00"
 
 _RESPONSE_TIMEOUT = 5.0
 _CONNECTION_LOCK_TIMEOUT = 1
-_UNCONFIRMED_LOCK_TIMEOUT = 3
-_UNCONFIRMED_RESPONSE_TIMEOUT = 1.0
+_SET_VALUE_LOCK_TIMEOUT = 5
+_SET_VALUE_RESPONSE_TIMEOUT = 1.0
 _PROMPT_DETECTION_TIMEOUT = 0.6
 
 CMD_MODELNAME = "modelname"
@@ -175,7 +175,6 @@ class BenQProjector(ABC):
         self._set_value_lock = asyncio.Lock()
         self._at_prompt = False
         self.value_ranges: dict[str, list[int]] = {}
-        self.unconfirmed_commands: list[str] = []
         self._polled_values = {}
         self._listeners = []
         self._listener_commands = []
@@ -333,7 +332,6 @@ class BenQProjector(ABC):
         self.threed_modes = await self.get_config("3d_modes")
         self.menu_positions = await self.get_config("menu_positions")
         self.value_ranges = await self.get_config("value_ranges") or {}
-        self.unconfirmed_commands = await self.get_config("unconfirmed_commands") or []
         if self.value_ranges and self.has_prompt is not True:
             logger.warning(
                 "No command prompt detected, so absolute values can't be set"
@@ -560,9 +558,9 @@ class BenQProjector(ABC):
 
     @property
     def _connection_lock_timeout(self) -> float:
-        # An unconfirmed write holds the connection for a second plus the prompt wait
-        if self.unconfirmed_commands:
-            return _UNCONFIRMED_LOCK_TIMEOUT
+        # A set_value attempt holds it for two prompt waits and two responses
+        if self.value_ranges:
+            return _SET_VALUE_LOCK_TIMEOUT
         return _CONNECTION_LOCK_TIMEOUT
 
     async def _detect_prompt(self) -> bool:
@@ -830,12 +828,8 @@ class BenQProjector(ABC):
             logger.warning("Command %s does not take the value %s", command, value)
             return None
 
-        # Keeps a write and its read-back within the lock wait of other commands
-        response_timeout = (
-            _UNCONFIRMED_RESPONSE_TIMEOUT
-            if command in self.unconfirmed_commands
-            else None
-        )
+        # Replies come within milliseconds, or never for an absolute keystone
+        response_timeout = _SET_VALUE_RESPONSE_TIMEOUT
         current = None
         async with self._set_value_lock:
             for _attempt in range(2):
@@ -848,7 +842,7 @@ class BenQProjector(ABC):
                     logger.warning("Connection busy, %s not set", command)
                     current = None
                     break
-                # Holding the connection keeps polls from coming between write and read-back
+                # Holding the connection keeps polls out between write and read-back
                 try:
                     _response, refused = await self._send_command_while_locked(
                         command, str(value), response_timeout

@@ -11,6 +11,5 @@
 	"3d_modes": ["off", "auto", "tb", "fs", "fp", "sbs", "da", "iv"],
 	"poweron_time": 14,
 	"poweroff_time": 12,
-	"value_ranges": {"bri": [0, 100], "con": [0, 100], "sharp": [0, 15], "hdrbri": [-2, 2], "hkeystone": [-30, 30], "vkeystone": [-30, 30]},
-	"unconfirmed_commands": ["hkeystone", "vkeystone"]
+	"value_ranges": {"bri": [0, 100], "con": [0, 100], "sharp": [0, 15], "hdrbri": [-2, 2], "hkeystone": [-30, 30], "vkeystone": [-30, 30]}
 }
