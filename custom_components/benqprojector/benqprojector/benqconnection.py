@@ -113,6 +113,9 @@ class BenQConnection(ABC):
         """
         Read size bytes from the connection.
         """
+        # A command can still be running when disconnect() closes the connection
+        if self._reader is None:
+            raise BenQConnectionError("Connection is closed")
         if self._reader.at_eof():
             return b""
 
@@ -173,6 +176,8 @@ class BenQConnection(ABC):
         """
         Read data until separator is found.
         """
+        if self._reader is None:
+            raise BenQConnectionError("Connection is closed")
         if self._reader.at_eof():
             return b""
 
@@ -208,6 +213,8 @@ class BenQConnection(ABC):
         """
         Output the given string over the connection.
         """
+        if self._writer is None:
+            raise BenQConnectionError("Connection is closed")
         try:
             self._writer.write(data)
             await self._writer.drain()

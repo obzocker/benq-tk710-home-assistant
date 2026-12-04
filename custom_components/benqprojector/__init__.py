@@ -31,6 +31,7 @@ from homeassistant.core import (
 from homeassistant.exceptions import ConfigEntryNotReady, ServiceValidationError
 from homeassistant.helpers import device_registry, entity_registry
 from homeassistant.helpers.entity import DeviceInfo
+from homeassistant.helpers.typing import ConfigType
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .const import (
@@ -64,6 +65,8 @@ SERVICE_SEND_SCHEMA = vol.Schema(
         vol.Optional(CONF_SERVICE_ACTION): cv.string,
     }
 )
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
 SERVICE_SEND_RAW_SCHEMA = vol.Schema(
     {
         vol.Required(CONF_DEVICE_ID): cv.string,
@@ -203,6 +206,25 @@ class BenQProjectorCoordinator(DataUpdateCoordinator):
         return await self.projector.select_video_source(source)
 
 
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Register the actions, also while no projector is loaded."""
+    hass.services.async_register(
+        DOMAIN,
+        "send",
+        _async_handle_send,
+        schema=SERVICE_SEND_SCHEMA,
+        supports_response=SupportsResponse.ONLY,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        "send_raw",
+        _async_handle_send_raw,
+        schema=SERVICE_SEND_RAW_SCHEMA,
+        supports_response=SupportsResponse.ONLY,
+    )
+    return True
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up BenQ Projector from a config entry."""
     projector = None
@@ -276,22 +298,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             await projector.disconnect()
 
     entry.async_on_unload(entry.add_update_listener(update_listener))
-
-    if not hass.services.has_service(DOMAIN, "send"):
-        hass.services.async_register(
-            DOMAIN,
-            "send",
-            _async_handle_send,
-            schema=SERVICE_SEND_SCHEMA,
-            supports_response=SupportsResponse.ONLY,
-        )
-        hass.services.async_register(
-            DOMAIN,
-            "send_raw",
-            _async_handle_send_raw,
-            schema=SERVICE_SEND_RAW_SCHEMA,
-            supports_response=SupportsResponse.ONLY,
-        )
 
     return True
 

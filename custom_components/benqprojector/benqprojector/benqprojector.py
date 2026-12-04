@@ -293,7 +293,10 @@ class BenQProjector(ABC):
             model = await self._send_command(
                 BenQCommand(CMD_MODELNAME), lowercase_response=False
             )
-            assert model is not None, "Failed to retrieve projector model"
+            if model is None:
+                # The connection failed during the query
+                logger.error("Failed to retrieve projector model")
+                return False
         except BenQIllegalFormatError as ex:
             # W1000 does not seem to return projector model, but gives an illegal
             # format error. Maybe there are other models with the same problem?
@@ -502,6 +505,11 @@ class BenQProjector(ABC):
             except (BrokenPipeError, ConnectionResetError, BenQConnectionError):
                 logger.error("Error communicating with BenQ projector")
                 await self._disconnect()
+                # Without a pause an unreachable bridge would be retried in a tight loop
+                try:
+                    await asyncio.sleep(self._interval)
+                except asyncio.CancelledError:
+                    break
 
         self._read_task = None
         logger.debug("Read coroutine stopped")
