@@ -47,4 +47,7 @@ Fix in [0dd2edd](https://github.com/obzocker/homeassistant-benqprojector/commit/
 While that value is unknown, for example HDR brightness without an HDR picture, it compares `None` with a number and raises `TypeError`.
 When the projector refuses a step, it stops and reports success, and the entity shows the value it counted instead of the projector's.
 
-Fix in [68a5077](https://github.com/obzocker/homeassistant-benqprojector/commit/68a5077e6082fc423624896f91c2c0fcfb31d364): read the value from the projector before stepping, send the whole number of steps to the requested value, and read it back. A value that isn't a whole number of steps away raises `ServiceValidationError`, and one that can't be read or isn't reached raises `HomeAssistantError`. Two settings of the same number run one after the other.
+Fix in [1517544](https://github.com/obzocker/homeassistant-benqprojector/commit/1517544ae3c7d150f41ed1b590736a1fecfe1ea3): read the value from the projector before stepping, send the whole number of steps to the requested value, and read it back.
+A value that isn't finite or isn't a whole number of steps away raises `ServiceValidationError`.
+A projector that isn't on, or a value that can't be read or isn't reached, raises `HomeAssistantError`.
+Two settings of the same number run one after the other.
