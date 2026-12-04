@@ -835,7 +835,7 @@ class BenQProjector(ABC):
                     break
                 # Holding the connection keeps polls from coming between write and read-back
                 try:
-                    await self._send_command_while_locked(
+                    _response, refused = await self._send_command_while_locked(
                         command,
                         str(value),
                         (
@@ -844,10 +844,12 @@ class BenQProjector(ABC):
                             else None
                         ),
                     )
-                    current = _parse_int(await self._send_command_while_locked(command))
+                    response, _refused = await self._send_command_while_locked(command)
+                    current = _parse_int(response)
                 finally:
                     self._connection_lock.release()
-                if current == value:
+                # A refused value won't be accepted on a second attempt either
+                if current == value or refused:
                     break
 
         if current is None:
@@ -859,18 +861,30 @@ class BenQProjector(ABC):
 
     async def _send_command_while_locked(
         self, command: str, action: str = "?", response_timeout: float | None = None
-    ) -> str | None:
+    ) -> tuple[str | None, bool]:
+        """
+        Send a command while holding the connection lock.
+
+        Returns the response and whether the projector refused the command.
+        """
         try:
-            return await self._send_command(
+            response = await self._send_command(
                 BenQCommand(command, action),
                 response_timeout=response_timeout,
                 lock_held=True,
             )
+            return response, False
         except BenQConnectionError:
             await self.connection.close()
+        except (
+            BenQBlockedItemError,
+            BenQIllegalFormatError,
+            BenQUnsupportedItemError,
+        ):
+            return None, True
         except BenQProjectorError:
             pass
-        return None
+        return None, False
 
     async def send_raw_command(self, raw_command: str) -> str:
         """

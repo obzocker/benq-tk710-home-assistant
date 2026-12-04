@@ -21,7 +21,7 @@ The firmware for that bridge, [`benq-controller.yaml`](https://github.com/obzock
 2. Add the ESP32 to Home Assistant with the ESPHome integration. Without that connection it reboots every 15 minutes.
 
 The bridge accepts one connection at a time.
-If the projector had no power when Home Assistant started, reload the integration once it has, so it detects the projector's command prompt again.
+If the log says "No command prompt detected", reload the integration while the projector is on; until then the sliders step with + and -.
 
 ## Installation
 
