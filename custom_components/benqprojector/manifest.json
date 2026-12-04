@@ -19,5 +19,5 @@
     "pyserial-asyncio-fast>=0.14",
     "aiofiles>=24.1.0"
   ],
-  "version": "0.2.6"
+  "version": "0.2.7"
 }

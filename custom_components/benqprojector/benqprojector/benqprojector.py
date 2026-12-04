@@ -173,6 +173,7 @@ class BenQProjector(ABC):
 
         self._connection_lock = asyncio.Lock()
         self._open_lock = asyncio.Lock()
+        self._closed = False
         self._set_value_lock = asyncio.Lock()
         self._at_prompt = False
         self.value_ranges: dict[str, list[int]] = {}
@@ -224,6 +225,9 @@ class BenQProjector(ABC):
     async def _connect(self) -> bool:
         # A bridge takes one client, so two commands mustn't both open a connection
         async with self._open_lock:
+            # After disconnect() only connect() may open it again
+            if self._closed:
+                return False
             if not self.connected():
                 logger.info("Connecting to %s", self.connection)
                 if await self.connection.open():
@@ -237,6 +241,7 @@ class BenQProjector(ABC):
         """
         assert interval is None or interval > 0
 
+        self._closed = False
         self._loop = loop
         if self._loop is None:
             self._loop = asyncio.get_event_loop()
@@ -381,10 +386,13 @@ class BenQProjector(ABC):
         """
         Disconnect from the BenQ projector.
         """
+        self._closed = True
         # The poller reconnects by itself, so stop it even when already disconnected
         await self._cancel_read()
-        if self.connected():
-            await self._disconnect()
+        # An open that is still running finishes first, then this closes it
+        async with self._open_lock:
+            if self.connected():
+                await self._disconnect()
 
         return not self.connected()
 
@@ -883,6 +891,7 @@ class BenQProjector(ABC):
             )
             return response, False
         except BenQConnectionError:
+            # Raised by _connect() when reopening fails, before _send_command's try
             await self.connection.close()
         except (
             BenQBlockedItemError,

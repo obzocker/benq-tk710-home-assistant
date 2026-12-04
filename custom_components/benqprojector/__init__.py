@@ -250,28 +250,30 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass, entry.entry_id, _async_migrate_entity_entry
     )
 
-    # Open the connection; the bridge takes one client, so free it whenever setup fails
+    # The bridge takes one client, so free it whenever setup doesn't complete
+    set_up = False
     try:
-        connected = await projector.connect(interval=interval)
-    except (BenQProjectorError, BenQConnectionError) as ex:
-        await projector.disconnect()
-        raise ConfigEntryNotReady(
-            f"Unable to connect to device {projector.unique_id}"
-        ) from ex
-    except Exception:
-        await projector.disconnect()
-        raise
-    if not connected:
-        await projector.disconnect()
-        raise ConfigEntryNotReady(f"Unable to connect to device {projector.unique_id}")
+        try:
+            connected = await projector.connect(interval=interval)
+        except (BenQProjectorError, BenQConnectionError) as ex:
+            raise ConfigEntryNotReady(
+                f"Unable to connect to device {projector.unique_id}"
+            ) from ex
+        if not connected:
+            raise ConfigEntryNotReady(
+                f"Unable to connect to device {projector.unique_id}"
+            )
 
-    _LOGGER.info("Device %s is available", projector.unique_id)
+        _LOGGER.info("Device %s is available", projector.unique_id)
 
-    coordinator = BenQProjectorCoordinator(hass, projector)
-
-    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
-
-    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+        coordinator = BenQProjectorCoordinator(hass, projector)
+        hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
+        await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+        set_up = True
+    finally:
+        if not set_up:
+            hass.data.get(DOMAIN, {}).pop(entry.entry_id, None)
+            await projector.disconnect()
 
     entry.async_on_unload(entry.add_update_listener(update_listener))
 
@@ -323,11 +325,12 @@ async def _async_handle_send_raw(call: ServiceCall) -> dict[str, Any]:
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload a config entry."""
-    # Removed first, so that no service call reaches the projector while it disconnects
+    # Removed first, so that no service call reaches the projector while it unloads
     coordinator: BenQProjectorCoordinator = hass.data[DOMAIN].pop(entry.entry_id)
-    await coordinator.async_disconnect()
-
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    try:
+        return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    finally:
+        await coordinator.async_disconnect()
 
 
 async def update_listener(hass: HomeAssistant, entry: ConfigEntry) -> None:
