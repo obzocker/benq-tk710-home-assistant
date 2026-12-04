@@ -112,8 +112,6 @@ class BenQProjector(ABC):
     lamp_modes = None
     threed_modes = None  # 3D modes
     menu_positions = None
-    value_ranges: dict[str, list[int]] = {}
-    unconfirmed_commands: list[str] = []
 
     # Current modes
     video_source = None
@@ -175,6 +173,9 @@ class BenQProjector(ABC):
 
         self._connection_lock = asyncio.Lock()
         self._set_value_lock = asyncio.Lock()
+        self._at_prompt = False
+        self.value_ranges: dict[str, list[int]] = {}
+        self.unconfirmed_commands: list[str] = []
         self._polled_values = {}
         self._listeners = []
         self._listener_commands = []
@@ -572,16 +573,21 @@ class BenQProjector(ABC):
         This function detects if the connection uses a prompt.
         """
         logger.debug("Detecting prompt")
-        # A bridge can hold earlier bytes or split the prompt over several reads
-        for _attempt in range(2):
-            await self.connection.reset()
+        await self.connection.reset()
+        response = b""
+        # A bridge can answer late or split the prompt over several reads
+        for attempt in range(2):
             await self.connection.write(b"\r")
-            response = b""
             deadline = time.monotonic() + _PROMPT_DETECTION_TIMEOUT
             while time.monotonic() < deadline:
                 response += await self.connection.read(10)
-                if response.rstrip(WHITESPACE.encode()).endswith(b">"):
+                lines = [
+                    line.strip(WHITESPACE.encode()) for line in response.splitlines()
+                ]
+                if b">" in lines:
                     logger.debug("Prompt detected")
+                    # After a second carriage return an Illegal format reply can follow
+                    self._at_prompt = attempt == 0 and lines[-1] == b">"
                     return True
                 await asyncio.sleep(0.05)
 
@@ -717,7 +723,10 @@ class BenQProjector(ABC):
         """
         Send a raw command to the BenQ projector.
         """
-        if self.has_prompt:
+        if self._at_prompt:
+            # Another carriage return would be taken as an empty command
+            self._at_prompt = False
+        elif self.has_prompt:
             await self._wait_for_prompt()
 
         logger.debug("command %s", command)
@@ -821,6 +830,12 @@ class BenQProjector(ABC):
             logger.warning("Command %s does not take the value %s", command, value)
             return None
 
+        # Keeps a write and its read-back within the lock wait of other commands
+        response_timeout = (
+            _UNCONFIRMED_RESPONSE_TIMEOUT
+            if command in self.unconfirmed_commands
+            else None
+        )
         current = None
         async with self._set_value_lock:
             for _attempt in range(2):
@@ -836,15 +851,11 @@ class BenQProjector(ABC):
                 # Holding the connection keeps polls from coming between write and read-back
                 try:
                     _response, refused = await self._send_command_while_locked(
-                        command,
-                        str(value),
-                        (
-                            _UNCONFIRMED_RESPONSE_TIMEOUT
-                            if command in self.unconfirmed_commands
-                            else None
-                        ),
+                        command, str(value), response_timeout
                     )
-                    response, _refused = await self._send_command_while_locked(command)
+                    response, _refused = await self._send_command_while_locked(
+                        command, response_timeout=response_timeout
+                    )
                     current = _parse_int(response)
                 finally:
                     self._connection_lock.release()
@@ -874,8 +885,6 @@ class BenQProjector(ABC):
                 lock_held=True,
             )
             return response, False
-        except BenQConnectionError:
-            await self.connection.close()
         except (
             BenQBlockedItemError,
             BenQIllegalFormatError,
