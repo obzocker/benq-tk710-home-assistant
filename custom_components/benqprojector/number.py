@@ -158,6 +158,8 @@ class BenQProjectorNumber(CoordinatorEntity, NumberEntity):
         self.entity_description = entity_description
         # Two settings at once would both step from the same value
         self._set_lock = asyncio.Lock()
+        # The poll only reports values that changed, so a failed setting shows this one
+        self._polled_value: float | None = None
 
     async def async_added_to_hass(self) -> None:
         """Called when number is added to Home Assistant."""
@@ -167,7 +169,7 @@ class BenQProjectorNumber(CoordinatorEntity, NumberEntity):
             native_value := self.coordinator.data.get(self.entity_description.key)
         ):
             try:
-                self._attr_native_value = float(native_value)
+                self._attr_native_value = self._polled_value = float(native_value)
                 self._attr_available = True
                 self.async_write_ha_state()
             except ValueError as ex:
@@ -195,7 +197,7 @@ class BenQProjectorNumber(CoordinatorEntity, NumberEntity):
         """Handle updated data from the coordinator."""
         if self.entity_description.key in self.coordinator.data:
             try:
-                self._attr_native_value = float(
+                self._attr_native_value = self._polled_value = float(
                     self.coordinator.data.get(self.entity_description.key)
                 )
                 self._attr_available = True
@@ -250,19 +252,14 @@ class BenQProjectorNumber(CoordinatorEntity, NumberEntity):
                     f"{value:g} isn't a whole number of steps away from {current:g}"
                 )
             action = "+" if steps > 0 else "-"
-            answered = 0
             for _ in range(abs(int(steps))):
                 if await self.coordinator.async_send_command(key, action) != action:
                     break
-                answered += 1
 
-            read_back = await self._async_read_value()
-            # Without an answered step the value is still the one read before, which the poll
-            # won't report again because it didn't change
-            current = current if read_back is None and answered == 0 else read_back
-            self._attr_native_value = current
+            current = await self._async_read_value()
+            self._attr_native_value = self._polled_value if current is None else current
             self.async_write_ha_state()
-            if read_back is None:
+            if current is None:
                 raise HomeAssistantError(
                     f"Unable to read {key} back from the projector"
                 )
