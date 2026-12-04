@@ -173,7 +173,7 @@
 					"threed": "3D",
 					"thx": "THX",
 					"silence": "Silence",
-					"dci_p3": "DCI-P3 mode/D. Cinema",
+					"dci-p3": "DCI-P3 mode/D. Cinema",
 					"infographic": "Infographic",
 					"sport": "Sport",
 					"hdr": "HDR10",
@@ -338,23 +338,6 @@
 			"led": {
 				"name": "LED Indicator"
 			}
-		}
-	},
-	"exceptions": {
-		"device_not_loaded": {
-			"message": "The projector isn't loaded. Check that its integration is set up and running."
-		},
-		"value_unknown": {
-			"message": "The current value of {command} isn't known yet. Try again after the next update."
-		},
-		"projector_not_on": {
-			"message": "The projector is not on."
-		},
-		"value_not_confirmed": {
-			"message": "The projector did not confirm {command} {value}. Some settings can only be changed while the projector shows an image, or in some picture modes."
-		},
-		"value_not_whole": {
-			"message": "{value} is not a whole number."
 		}
 	}
 }

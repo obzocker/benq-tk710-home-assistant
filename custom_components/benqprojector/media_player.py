@@ -1,7 +1,5 @@
 # Modified by obzocker from the original by Rogier van Staveren
-"""The BenQ Projector integration."""
-
-from __future__ import annotations
+"""Creates Media Player entities for the BenQ Projector Home Assistant integration."""
 
 import logging
 
@@ -14,11 +12,10 @@ from homeassistant.components.media_player import (
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import BenQProjectorCoordinator
-from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -26,15 +23,17 @@ _LOGGER = logging.getLogger(__name__)
 async def async_setup_entry(
     hass: HomeAssistant,
     config_entry: ConfigEntry,
-    async_add_entities: AddEntitiesCallback,
+    async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up the BenQ Projector media player."""
-    coordinator: BenQProjectorCoordinator = hass.data[DOMAIN][config_entry.entry_id]
+    coordinator: BenQProjectorCoordinator = config_entry.runtime_data
 
     async_add_entities([BenQProjectorMediaPlayer(coordinator, config_entry.entry_id)])
 
 
 class BenQProjectorMediaPlayer(CoordinatorEntity, MediaPlayerEntity):
+    """Base BenQ Projector Media Player."""
+
     _attr_has_entity_name = True
     _attr_name = None
     _attr_device_class = MediaPlayerDeviceClass.TV
@@ -72,6 +71,7 @@ class BenQProjectorMediaPlayer(CoordinatorEntity, MediaPlayerEntity):
         of the same kind are present the source translation should include a sequence number, if
         only one source of a kind is present no sequence number is needed in the translation.
         """
+
         source_translation_key = source
         if (
             source in ("hdmi", "rgb", "ypbr")
@@ -83,6 +83,7 @@ class BenQProjectorMediaPlayer(CoordinatorEntity, MediaPlayerEntity):
         return source_translation_key
 
     async def async_added_to_hass(self) -> None:
+        """Called when media player is added to Home Assistant."""
         await super().async_added_to_hass()
 
         self._attr_source_list = self.coordinator.video_sources

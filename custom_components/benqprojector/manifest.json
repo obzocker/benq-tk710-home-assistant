@@ -16,8 +16,8 @@
     "custom_components.benqprojector"
   ],
   "requirements": [
-    "pyserial-asyncio-fast>=0.14",
-    "aiofiles>=24.1.0"
+    "serialx>=1.15.0",
+    "aiofiles>=25.1.0"
   ],
-  "version": "0.2.8"
+  "version": "0.3.0"
 }

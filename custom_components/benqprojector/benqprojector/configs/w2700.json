@@ -1,0 +1,96 @@
+{
+	"commands": [
+		"3d",
+		"appmod",
+		"asp",
+		"bc",
+		"bgain",
+		"blank",
+		"boffset",
+		"bri",
+		"color",
+		"con",
+		"ct",
+		"directpower",
+		"down",
+		"enter",
+		"error",
+		"freeze",
+		"gamma",
+		"gain",
+		"ggain",
+		"goffset",
+		"hdrbri",
+		"highaltitude",
+		"hue",
+		"lampm",
+		"left",
+		"ltim",
+		"menu",
+		"modelname",
+		"mute",
+		"pow",
+		"pp",
+		"primcr",
+		"rgain",
+		"right",
+		"roffset",
+		"rstcurpicsetting",
+		"saturation",
+		"sharp",
+		"sour",
+		"tint",
+		"up",
+		"vol"
+	],
+	"3d_modes": [
+		"auto",
+		"tb",
+		"fp",
+		"sbs",
+		"iv"
+	],
+	"aspect_ratios": [
+		"4:3",
+		"16:9",
+		"auto",
+		"real"
+	],
+	"audio_sources": [],
+	"color_temperatures": [
+		"warm",
+		"normal",
+		"cool",
+		"native"
+	],
+	"lamp_modes": [
+		"lnor",
+		"eco",
+		"seco"
+	],
+	"menu_positions": [],
+	"picture_modes": [
+		"bright",
+		"vivid",
+		"cine",
+		"d.cinema",
+		"user1",
+		"isfday",
+		"isfnight",
+		"threed",
+		"silence",
+		"hdr10",
+		"hlg"
+	],
+	"projector_positions": [
+		"ft",
+		"re",
+		"rc",
+		"fc"
+	],
+	"video_sources": [
+		"hdmi",
+		"hdmi2",
+		"usbreader"
+	]
+}

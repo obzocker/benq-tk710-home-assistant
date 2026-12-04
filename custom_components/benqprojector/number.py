@@ -1,19 +1,18 @@
 # Modified by obzocker from the original by Rogier van Staveren
-from __future__ import annotations
+"""Creates Number entities for the BenQ Projector Home Assistant integration."""
 
+import dataclasses
 import logging
 
 from .benqprojector import BenQProjector
 from homeassistant.components.number import NumberEntity, NumberEntityDescription
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.entity import EntityCategory
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import BenQProjectorCoordinator
-from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -21,10 +20,10 @@ _LOGGER = logging.getLogger(__name__)
 async def async_setup_entry(
     hass: HomeAssistant,
     config_entry: ConfigEntry,
-    async_add_entities: AddEntitiesCallback,
+    async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up the BenQ Serial Projector number."""
-    coordinator: BenQProjectorCoordinator = hass.data[DOMAIN][config_entry.entry_id]
+    coordinator: BenQProjectorCoordinator = config_entry.runtime_data
 
     entity_descriptions = [
         NumberEntityDescription(key="con", translation_key="con", native_max_value=100),
@@ -112,10 +111,18 @@ async def async_setup_entry(
         ),
     ]
 
+    value_ranges = await coordinator.projector.get_config("value_ranges") or {}
+
     entities = []
 
     for entity_description in entity_descriptions:
         if coordinator.supports_command(entity_description.key):
+            if value_range := value_ranges.get(entity_description.key):
+                entity_description = dataclasses.replace(
+                    entity_description,
+                    native_min_value=value_range[0],
+                    native_max_value=value_range[1],
+                )
             entities.append(
                 BenQProjectorNumber(
                     coordinator, entity_description, config_entry.entry_id
@@ -126,6 +133,8 @@ async def async_setup_entry(
 
 
 class BenQProjectorNumber(CoordinatorEntity, NumberEntity):
+    """Base BenQ Projector Number."""
+
     _attr_has_entity_name = True
     _attr_available = False
     _attr_native_step = 1
@@ -145,12 +154,8 @@ class BenQProjectorNumber(CoordinatorEntity, NumberEntity):
 
         self.entity_description = entity_description
 
-        if value_range := coordinator.projector.value_ranges.get(
-            entity_description.key
-        ):
-            self._attr_native_min_value, self._attr_native_max_value = value_range
-
     async def async_added_to_hass(self) -> None:
+        """Called when number is added to Home Assistant."""
         await super().async_added_to_hass()
 
         if self.coordinator.data and (
@@ -199,9 +204,6 @@ class BenQProjectorNumber(CoordinatorEntity, NumberEntity):
             except TypeError:
                 _LOGGER.exception("TypeError for %s", self.entity_description.key)
                 self._attr_available = False
-
-        if self.coordinator.power_status == BenQProjector.POWERSTATUS_UNKNOWN:
-            self._attr_available = False
         elif self.coordinator.power_status in [
             BenQProjector.POWERSTATUS_POWERINGON,
             BenQProjector.POWERSTATUS_ON,
@@ -212,48 +214,10 @@ class BenQProjectorNumber(CoordinatorEntity, NumberEntity):
 
         self.async_write_ha_state()
 
-    async def _async_set_absolute_value(self, value: float) -> None:
-        if self.coordinator.power_status != BenQProjector.POWERSTATUS_ON:
-            raise HomeAssistantError(
-                translation_domain=DOMAIN, translation_key="projector_not_on"
-            )
-        key = self.entity_description.key
-        wanted = int(value)
-        current = await self.coordinator.async_set_value(key, wanted)
-        # Without a read-back the value on the projector is unknown until the next poll
-        self._attr_native_value = None if current is None else float(current)
-        self.async_write_ha_state()
-        if current != wanted:
-            raise HomeAssistantError(
-                translation_domain=DOMAIN,
-                translation_key="value_not_confirmed",
-                translation_placeholders={"command": key, "value": str(wanted)},
-            )
-
     async def async_set_native_value(self, value: float) -> None:
-        key = self.entity_description.key
-        projector = self.coordinator.projector
-        if key in projector.value_ranges and not float(value).is_integer():
-            raise ServiceValidationError(
-                translation_domain=DOMAIN,
-                translation_key="value_not_whole",
-                translation_placeholders={"value": str(value)},
-            )
-
-        if projector.supports_absolute_value(key):
-            await self._async_set_absolute_value(value)
-            return
-
         if self.coordinator.power_status == BenQProjector.POWERSTATUS_ON:
             if self._attr_native_value == value:
                 return
-
-            if self._attr_native_value is None:
-                raise HomeAssistantError(
-                    translation_domain=DOMAIN,
-                    translation_key="value_unknown",
-                    translation_placeholders={"command": key},
-                )
 
             while self._attr_native_value < value:
                 if (

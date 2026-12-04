@@ -1,11 +1,5 @@
 # Modified by obzocker from the original by Rogier van Staveren
-"""
-Created on 27 Nov 2022
-
-@author: Rogier van Staveren
-"""
-
-from __future__ import annotations
+"""Creates Sensor entities for the BenQ Projector Home Assistant integration."""
 
 import logging
 
@@ -20,11 +14,10 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import UnitOfTime
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity import EntityCategory
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import BenQProjectorCoordinator
-from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -32,10 +25,10 @@ _LOGGER = logging.getLogger(__name__)
 async def async_setup_entry(
     hass: HomeAssistant,
     config_entry: ConfigEntry,
-    async_add_entities: AddEntitiesCallback,
+    async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Set up the BenQ Projector media player."""
-    coordinator: BenQProjectorCoordinator = hass.data[DOMAIN][config_entry.entry_id]
+    """Set up the BenQ Projector sensors."""
+    coordinator: BenQProjectorCoordinator = config_entry.runtime_data
 
     entity_descriptions = []
     if coordinator.supports_command("ltim2"):
@@ -44,6 +37,10 @@ async def async_setup_entry(
                 key="ltim",
                 translation_key="ltim1",
                 entity_category=EntityCategory.DIAGNOSTIC,
+                device_class=SensorDeviceClass.DURATION,
+                native_unit_of_measurement=UnitOfTime.HOURS,
+                state_class=SensorStateClass.TOTAL_INCREASING,
+                suggested_display_precision=0,
             )
         )
         entity_descriptions.append(
@@ -51,6 +48,10 @@ async def async_setup_entry(
                 key="ltim2",
                 translation_key="ltim2",
                 entity_category=EntityCategory.DIAGNOSTIC,
+                device_class=SensorDeviceClass.DURATION,
+                native_unit_of_measurement=UnitOfTime.HOURS,
+                state_class=SensorStateClass.TOTAL_INCREASING,
+                suggested_display_precision=0,
             )
         )
     elif coordinator.supports_command("ltim"):
@@ -59,6 +60,10 @@ async def async_setup_entry(
                 key="ltim",
                 translation_key="ltim",
                 entity_category=EntityCategory.DIAGNOSTIC,
+                device_class=SensorDeviceClass.DURATION,
+                native_unit_of_measurement=UnitOfTime.HOURS,
+                state_class=SensorStateClass.TOTAL_INCREASING,
+                suggested_display_precision=0,
             )
         )
 
@@ -76,6 +81,8 @@ async def async_setup_entry(
 
 
 class BenQProjectorSensor(CoordinatorEntity, SensorEntity):
+    """Base BenQ Projector Sensor."""
+
     _attr_has_entity_name = True
     _attr_available = False
     _attr_native_value = None
@@ -85,7 +92,7 @@ class BenQProjectorSensor(CoordinatorEntity, SensorEntity):
         coordinator: BenQProjectorCoordinator,
         entity_description: SensorEntityDescription,
         config_entry_id: str,
-    ):
+    ) -> None:
         """Initialize the sensor."""
         super().__init__(coordinator, entity_description.key)
 
@@ -95,6 +102,7 @@ class BenQProjectorSensor(CoordinatorEntity, SensorEntity):
         self.entity_description = entity_description
 
     async def async_added_to_hass(self) -> None:
+        """Called when sensor is added to Home Assistant."""
         await super().async_added_to_hass()
 
         if self.coordinator.data and (
@@ -124,11 +132,6 @@ class BenQProjectorSensor(CoordinatorEntity, SensorEntity):
                 self.entity_description.key
             )
             self._attr_available = True
-
-        if self.coordinator.power_status in [
-            BenQProjector.POWERSTATUS_UNKNOWN.BenQProjector.POWERSTATUS_POWERINGOFF
-        ]:
-            self._attr_available = False
         elif self.coordinator.power_status in [
             BenQProjector.POWERSTATUS_POWERINGON,
             BenQProjector.POWERSTATUS_ON,
@@ -141,10 +144,7 @@ class BenQProjectorSensor(CoordinatorEntity, SensorEntity):
 
 
 class BenQProjectorLampTimeSensor(BenQProjectorSensor):
-    _attr_device_class = SensorDeviceClass.DURATION
-    _attr_state_class = SensorStateClass.TOTAL_INCREASING
-    _attr_native_unit_of_measurement = UnitOfTime.HOURS
-    _attr_native_value = None
+    """BenQ Projector Lamp Time Sensor."""
 
     @callback
     def _handle_coordinator_update(self) -> None:

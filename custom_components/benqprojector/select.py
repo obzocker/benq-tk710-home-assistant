@@ -1,5 +1,5 @@
 # Modified by obzocker from the original by Rogier van Staveren
-from __future__ import annotations
+"""Creates Select entities for the BenQ Projector Home Assistant integration."""
 
 import logging
 import re
@@ -9,11 +9,10 @@ from homeassistant.components.select import SelectEntity, SelectEntityDescriptio
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity import EntityCategory
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import BenQProjectorCoordinator
-from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -21,10 +20,10 @@ _LOGGER = logging.getLogger(__name__)
 async def async_setup_entry(
     hass: HomeAssistant,
     config_entry: ConfigEntry,
-    async_add_entities: AddEntitiesCallback,
+    async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up the BenQ Serial Projector select."""
-    coordinator: BenQProjectorCoordinator = hass.data[DOMAIN][config_entry.entry_id]
+    coordinator: BenQProjectorCoordinator = config_entry.runtime_data
 
     entity_descriptions = [
         SelectEntityDescription(
@@ -93,10 +92,10 @@ def _option_key(value: str) -> str:
 
 
 class BenQProjectorSelect(CoordinatorEntity, SelectEntity):
+    """Base BenQ Projector Select."""
+
     _attr_has_entity_name = True
     _attr_available = False
-
-    _attr_current_option = None
 
     def __init__(
         self,
@@ -117,6 +116,7 @@ class BenQProjectorSelect(CoordinatorEntity, SelectEntity):
         self.entity_description = entity_description
 
     async def async_added_to_hass(self) -> None:
+        """Called when select is added to Home Assistant."""
         await super().async_added_to_hass()
 
         if self.coordinator.data and (
@@ -146,9 +146,6 @@ class BenQProjectorSelect(CoordinatorEntity, SelectEntity):
                 self.entity_description.key
             )
             self._attr_available = True
-
-        if self.coordinator.power_status == BenQProjector.POWERSTATUS_UNKNOWN:
-            self._attr_available = False
         elif self.coordinator.power_status in [
             BenQProjector.POWERSTATUS_POWERINGON,
             BenQProjector.POWERSTATUS_ON,
@@ -161,6 +158,7 @@ class BenQProjectorSelect(CoordinatorEntity, SelectEntity):
 
     @property
     def current_option(self) -> str | None:
+        """Return the selected option in the same form as the options."""
         if self._attr_current_option is None:
             return None
         return _option_key(self._attr_current_option)
