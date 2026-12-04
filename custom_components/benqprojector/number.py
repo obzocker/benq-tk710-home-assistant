@@ -250,14 +250,19 @@ class BenQProjectorNumber(CoordinatorEntity, NumberEntity):
                     f"{value:g} isn't a whole number of steps away from {current:g}"
                 )
             action = "+" if steps > 0 else "-"
+            answered = 0
             for _ in range(abs(int(steps))):
                 if await self.coordinator.async_send_command(key, action) != action:
                     break
+                answered += 1
 
-            current = await self._async_read_value()
+            read_back = await self._async_read_value()
+            # Without an answered step the value is still the one read before, which the poll
+            # won't report again because it didn't change
+            current = current if read_back is None and answered == 0 else read_back
             self._attr_native_value = current
             self.async_write_ha_state()
-            if current is None:
+            if read_back is None:
                 raise HomeAssistantError(
                     f"Unable to read {key} back from the projector"
                 )

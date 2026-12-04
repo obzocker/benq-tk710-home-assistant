@@ -238,10 +238,10 @@ class BenQProjector(ABC):
         """
         if not self._left_over_input:
             return
-        self._left_over_input = False
         deadline = time.monotonic() + 1
         while time.monotonic() < deadline and await self.connection.read(100):
             pass
+        self._left_over_input = False
 
     async def connect(self, interval: float | None = None) -> bool:
         """Connect to the BenQ projector."""
@@ -251,12 +251,13 @@ class BenQProjector(ABC):
         try:
             if not await self._connect():
                 return False
+            async with self._connection_lock:
+                if not self.connected():
+                    return False
+                await self._discard_left_over_input()
         except BenQConnectionError:
             logger.exception("Problem communicating with %s", self.unique_id)
             return False
-
-        async with self._connection_lock:
-            await self._discard_left_over_input()
 
         if not self._init:
             return True
@@ -664,6 +665,7 @@ class BenQProjector(ABC):
         previous_response = None
         while True:
             if skipped and time.monotonic() > deadline:
+                logger.warning("Timeout while waiting for response")
                 self._has_to_wait_for_prompt = True
                 raise BenQResponseTimeoutError
             if empty_line_count > 5:
