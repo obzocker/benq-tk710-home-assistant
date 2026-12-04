@@ -1,3 +1,4 @@
+# Modified by obzocker from the original by Rogier van Staveren
 """
 Created on 27 Nov 2022
 
@@ -8,7 +9,7 @@ from __future__ import annotations
 
 import logging
 
-from benqprojector import BenQProjector
+from .benqprojector import BenQProjector
 from homeassistant.components.sensor import (
     SensorDeviceClass,
     SensorEntity,

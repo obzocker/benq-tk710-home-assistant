@@ -126,11 +126,16 @@
 					"threed": "3D",
 					"thx": "THX",
 					"silence": "Stil",
-					"dci-p3": "DCI-P3 mode/D. Cinema",
+					"dci_p3": "DCI-P3 mode/D. Cinema",
 					"infographic": "Infografiek",
 					"sport": "Sport",
 					"hdr": "HDR10",
-					"hlg": "HLG"
+					"hlg": "HLG",
+					"rpg": "RPG",
+					"fps": "FPS",
+					"hdrrpg": "HDR RPG",
+					"hdrfps": "HDR FPS",
+					"hdruser1": "HDR User 1"
 				}
 			},
 			"ct": {
@@ -286,6 +291,23 @@
 			"led": {
 				"name": "LED Indicator"
 			}
+		}
+	},
+	"exceptions": {
+		"value_unknown": {
+			"message": "De huidige waarde van {command} is nog niet bekend. Probeer het opnieuw na de volgende update."
+		},
+		"needs_prompt": {
+			"message": "{command} kan alleen worden ingesteld via een verbinding met een opdrachtprompt. Laad de integratie opnieuw om die opnieuw te detecteren."
+		},
+		"projector_not_on": {
+			"message": "De projector staat niet aan."
+		},
+		"value_not_confirmed": {
+			"message": "De projector heeft {command} {value} niet bevestigd. Sommige instellingen kunnen alleen worden gewijzigd terwijl de projector een beeld toont."
+		},
+		"value_not_whole": {
+			"message": "{value} is geen geheel getal."
 		}
 	}
 }

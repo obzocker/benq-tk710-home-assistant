@@ -1,3 +1,4 @@
+# Modified by obzocker from the original by Rogier van Staveren
 """The BenQ Projector integration."""
 
 from __future__ import annotations
@@ -9,7 +10,7 @@ from typing import Any, Callable
 import homeassistant.helpers.config_validation as cv
 import serial
 import voluptuous as vol
-from benqprojector import BenQProjector, BenQProjectorSerial, BenQProjectorTelnet
+from .benqprojector import BenQProjector, BenQProjectorSerial, BenQProjectorTelnet
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
     CONF_DEVICE_ID,
@@ -169,6 +170,9 @@ class BenQProjectorCoordinator(DataUpdateCoordinator):
             return await self.projector.send_command(command, action)
         return await self.projector.send_command(command)
 
+    async def async_set_value(self, command: str, value: int) -> int | None:
+        return await self.projector.set_value(command, value)
+
     async def async_send_raw_command(self, command: str):
         return await self.projector.send_raw_command(command)
 
@@ -203,7 +207,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     model = entry.data.get(CONF_MODEL)
     conf_type = entry.data.get(CONF_TYPE, CONF_TYPE_SERIAL)
-    interval = entry.options.get(CONF_INTERVAL, CONF_DEFAULT_INTERVAL)
+    # Earlier versions accepted 0, which connect() rejects
+    interval = entry.options.get(CONF_INTERVAL) or CONF_DEFAULT_INTERVAL
 
     if conf_type == CONF_TYPE_TELNET:
         host = entry.data[CONF_HOST]

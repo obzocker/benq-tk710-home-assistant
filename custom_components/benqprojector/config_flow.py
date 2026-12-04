@@ -1,3 +1,4 @@
+# Modified by obzocker from the original by Rogier van Staveren
 """Config flow for the BenQ Projector integration."""
 
 from __future__ import annotations
@@ -9,7 +10,7 @@ from typing import Any, Final
 import serial
 import serial.tools.list_ports
 import voluptuous as vol
-from benqprojector import (
+from .benqprojector import (
     BAUD_RATES,
     DEFAULT_PORT,
     BenQProjectorSerial,
@@ -271,7 +272,7 @@ class BenQProjectorOptionsFlowHandler(OptionsFlow):
         {
             vol.Optional(CONF_INTERVAL, default=CONF_DEFAULT_INTERVAL): NumberSelector(
                 NumberSelectorConfig(
-                    min=0,
+                    min=1,
                     mode=NumberSelectorMode.BOX,
                     unit_of_measurement=UnitOfTime.SECONDS,
                 )
@@ -294,8 +295,13 @@ class BenQProjectorOptionsFlowHandler(OptionsFlow):
                 self._OPTIONS_SCHEMA, user_input
             )
         else:
+            options = self.config_entry.options
             data_schema = self.add_suggested_values_to_schema(
-                self._OPTIONS_SCHEMA, self.config_entry.options
+                self._OPTIONS_SCHEMA,
+                {
+                    **options,
+                    CONF_INTERVAL: options.get(CONF_INTERVAL) or CONF_DEFAULT_INTERVAL,
+                },
             )
 
         return self.async_show_form(

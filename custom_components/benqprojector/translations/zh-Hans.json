@@ -173,11 +173,16 @@
 					"threed": "3D",
 					"thx": "THX",
 					"silence": "静音",
-					"dci-p3": "DCI-P3 模式/D. Cinema",
+					"dci_p3": "DCI-P3 模式/D. Cinema",
 					"infographic": "图表",
 					"sport": "运动",
 					"hdr": "HDR10",
-					"hlg": "HLG"
+					"hlg": "HLG",
+					"rpg": "RPG",
+					"fps": "FPS",
+					"hdrrpg": "HDR RPG",
+					"hdrfps": "HDR FPS",
+					"hdruser1": "HDR 用户预设 1"
 				}
 			},
 			"ct": {
@@ -333,6 +338,23 @@
 			"led": {
 				"name": "LED 指示灯"
 			}
+		}
+	},
+	"exceptions": {
+		"value_unknown": {
+			"message": "{command} 的当前值尚未知晓。请在下次更新后重试。"
+		},
+		"needs_prompt": {
+			"message": "{command} 只能通过带命令提示符的连接设置。请重新加载集成以重新检测。"
+		},
+		"projector_not_on": {
+			"message": "投影机未开启。"
+		},
+		"value_not_confirmed": {
+			"message": "投影机未确认 {command} {value}。某些设置只能在投影机显示图像时更改。"
+		},
+		"value_not_whole": {
+			"message": "{value} 不是整数。"
 		}
 	}
 }

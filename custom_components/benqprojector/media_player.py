@@ -1,10 +1,11 @@
+# Modified by obzocker from the original by Rogier van Staveren
 """The BenQ Projector integration."""
 
 from __future__ import annotations
 
 import logging
 
-from benqprojector import BenQProjector
+from .benqprojector import BenQProjector
 from homeassistant.components.media_player import (
     MediaPlayerDeviceClass,
     MediaPlayerEntity,
