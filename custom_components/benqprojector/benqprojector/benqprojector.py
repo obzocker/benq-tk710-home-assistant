@@ -172,6 +172,7 @@ class BenQProjector(ABC):
             self._interactive = True
 
         self._connection_lock = asyncio.Lock()
+        self._open_lock = asyncio.Lock()
         self._set_value_lock = asyncio.Lock()
         self._at_prompt = False
         self.value_ranges: dict[str, list[int]] = {}
@@ -221,10 +222,12 @@ class BenQProjector(ABC):
         return self.projector_config_all.get(key)
 
     async def _connect(self) -> bool:
-        if not self.connected():
-            logger.info("Connecting to %s", self.connection)
-            if await self.connection.open():
-                logger.debug("Connected to %s", self.connection)
+        # A bridge takes one client, so two commands mustn't both open a connection
+        async with self._open_lock:
+            if not self.connected():
+                logger.info("Connecting to %s", self.connection)
+                if await self.connection.open():
+                    logger.debug("Connected to %s", self.connection)
 
         return self.connected()
 
@@ -378,8 +381,9 @@ class BenQProjector(ABC):
         """
         Disconnect from the BenQ projector.
         """
+        # The poller reconnects by itself, so stop it even when already disconnected
+        await self._cancel_read()
         if self.connected():
-            await self._cancel_read()
             await self._disconnect()
 
         return not self.connected()

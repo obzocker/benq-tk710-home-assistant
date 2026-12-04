@@ -21,7 +21,8 @@ The firmware for that bridge, [`benq-controller.yaml`](https://github.com/obzock
 2. Add the ESP32 to Home Assistant with the ESPHome integration. Without that connection it reboots every 15 minutes.
 
 The bridge accepts one connection at a time.
-The TK710 needs its command prompt before every command; if the log says "No command prompt detected", reload the integration while the projector is on.
+The TK710 needs its command prompt before every command; if the log says "No command prompt detected", reload the integration.
+The power-on button writes to the projector directly, so pressing it while Home Assistant talks to the projector can disturb one update.
 
 ## Installation
 

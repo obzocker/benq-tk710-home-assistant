@@ -250,6 +250,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     # Open the connection.
     if not await projector.connect(interval=interval):
+        # The bridge takes one client, so free it for the retry
+        await projector.disconnect()
         raise ConfigEntryNotReady(f"Unable to connect to device {projector.unique_id}")
 
     _LOGGER.info("Device %s is available", projector.unique_id)
