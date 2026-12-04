@@ -639,6 +639,8 @@ class BenQProjector(ABC):
             await asyncio.sleep(0.05)
 
     async def _read_raw_response(self, command: BenQRawCommand) -> str:
+        # Each line has its own timeout, skipping lines of other commands doesn't extend it
+        deadline = time.monotonic() + _RESPONSE_TIMEOUT
         response = None
         empty_line_count = 0
         echo_received = None
@@ -685,6 +687,8 @@ class BenQProjector(ABC):
                 # The response or echo of another command, sent after that command was
                 # cut off
                 logger.debug("Response of another command: %s", response)
+                if time.monotonic() > deadline:
+                    raise BenQResponseTimeoutError
                 continue
 
             if (
@@ -835,6 +839,10 @@ class BenQProjector(ABC):
         raw_response = None
 
         try:
+            if not self.connected():
+                logger.error("Connection not available")
+                return None
+
             await self._send_raw_command(command.raw_command)
 
             # Read and log the response

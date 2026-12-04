@@ -1,6 +1,7 @@
 # Modified by obzocker from the original by Rogier van Staveren
 """Creates Number entities for the BenQ Projector Home Assistant integration."""
 
+import asyncio
 import dataclasses
 import logging
 
@@ -8,7 +9,7 @@ from .benqprojector import BenQProjector
 from homeassistant.components.number import NumberEntity, NumberEntityDescription
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -154,6 +155,8 @@ class BenQProjectorNumber(CoordinatorEntity, NumberEntity):
         self._attr_unique_id = f"{config_entry_id}-{entity_description.key}"
 
         self.entity_description = entity_description
+        # Two settings at once would both step from the same value
+        self._set_lock = asyncio.Lock()
 
     async def async_added_to_hass(self) -> None:
         """Called when number is added to Home Assistant."""
@@ -231,24 +234,30 @@ class BenQProjectorNumber(CoordinatorEntity, NumberEntity):
             return
 
         key = self.entity_description.key
-        # The value Home Assistant shows can be unknown or out of date
-        current = await self._async_read_value()
-        if current is None:
-            raise HomeAssistantError(f"The projector doesn't report its {key}")
+        async with self._set_lock:
+            # The value Home Assistant shows can be unknown or out of date
+            current = await self._async_read_value()
+            if current is None:
+                raise HomeAssistantError(f"The projector doesn't report its {key}")
 
-        while current != value:
-            action = "+" if current < value else "-"
-            if await self.coordinator.async_send_command(key, action) != action:
-                break
-            current += (
-                self._attr_native_step if action == "+" else -self._attr_native_step
-            )
+            steps = (value - current) / self._attr_native_step
+            if steps != int(steps):
+                raise ServiceValidationError(
+                    f"{value} isn't a whole number of steps away from {current}"
+                )
+            action = "+" if steps > 0 else "-"
+            for _ in range(abs(int(steps))):
+                if await self.coordinator.async_send_command(key, action) != action:
+                    break
 
-        current = await self._async_read_value()
-        if current is not None:
+            current = await self._async_read_value()
+            if current is None:
+                raise HomeAssistantError(
+                    f"Unable to read {key} back from the projector"
+                )
             self._attr_native_value = current
-        self.async_write_ha_state()
-        if current != value:
-            raise HomeAssistantError(
-                f"The projector set {key} to {current} instead of {value}"
-            )
+            self.async_write_ha_state()
+            if current != value:
+                raise HomeAssistantError(
+                    f"The projector set {key} to {current} instead of {value}"
+                )
